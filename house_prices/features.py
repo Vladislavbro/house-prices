@@ -1,29 +1,26 @@
-from pathlib import Path
+import pandas as pd
 
-from loguru import logger
-from tqdm import tqdm
-import typer
-
-from house_prices.config import config
-
-app = typer.Typer()
+from house_prices.settings import DataConfig
 
 
-@app.command()
-def main(
-    # ---- REPLACE DEFAULT PATHS AS APPROPRIATE ----
-    input_path: Path = config.processed_data_dir / "dataset.csv",
-    output_path: Path = config.processed_data_dir / "features.csv",
-    # -----------------------------------------
-):
-    # ---- REPLACE THIS WITH YOUR OWN CODE ----
-    logger.info("Generating features from dataset...")
-    for i in tqdm(range(10), total=10):
-        if i == 5:
-            logger.info("Something happened for iteration 5.")
-    logger.success("Features generation complete.")
-    # -----------------------------------------
+def make_features(df: pd.DataFrame, data_cfg: DataConfig) -> pd.DataFrame:
+    """Применяет доменную очистку и строит статичные признаки."""
+    out = df.copy()
 
+    for col in data_cfg.cat_none_fill_cols:
+        if col in out.columns:
+            out[col] = out[col].fillna("None").astype(str)
 
-if __name__ == "__main__":
-    app()
+    for col in data_cfg.num_zero_fill_cols:
+        if col in out.columns:
+            out[col] = out[col].fillna(0.0)
+
+    for col in data_cfg.force_cat_cols:
+        if col in out.columns:
+            out[col] = out[col].astype(str)
+
+    drop_cols = [col for col in data_cfg.drop_cols if col in out.columns]
+    if drop_cols:
+        out = out.drop(columns=drop_cols)
+
+    return out

@@ -1,61 +1,58 @@
 # house-prices
 
-<a target="_blank" href="https://cookiecutter-data-science.drivendata.org/">
-    <img src="https://img.shields.io/badge/CCDS-Project%20template-328F97?logo=cookiecutter" />
-</a>
+Пайплайн для решения табличных задач (Kaggle House Prices): конфиги на Pydantic, препроцессинг без утечек внутри фолдов, квантильно-стратифицированный CV и ансамблирование по OOF.
 
-House Prices Kaggle competition
+## Стек
 
-## Project Organization
+- **Окружение и качество кода:** `uv`, `ruff`, `pytest`
+- **Конфиги и CLI:** `pydantic`, `pydantic-settings`, `typer`
+- **ML:** `scikit-learn`, `catboost`, `lightgbm`, `scipy`, `optuna`, `shap`
 
-```
-├── LICENSE            <- Open-source license if one is chosen
-├── Makefile           <- Makefile with convenience commands like `make data` or `make train`
-├── README.md          <- The top-level README for developers using this project.
-├── data
-│   ├── external       <- Data from third party sources.
-│   ├── interim        <- Intermediate data that has been transformed.
-│   ├── processed      <- The final, canonical data sets for modeling.
-│   └── raw            <- The original, immutable data dump.
-│
-├── docs               <- A default mkdocs project; see www.mkdocs.org for details
-│
-├── models             <- Trained and serialized models, model predictions, or model summaries
-│
-├── notebooks          <- Jupyter notebooks. Naming convention is a number (for ordering),
-│                         the creator's initials, and a short `-` delimited description, e.g.
-│                         `1.0-jqp-initial-data-exploration`.
-│
-├── pyproject.toml     <- Project configuration file with package metadata for 
-│                         house_prices and configuration for tools like black
-│
-├── references         <- Data dictionaries, manuals, and all other explanatory materials.
-│
-├── reports            <- Generated analysis as HTML, PDF, LaTeX, etc.
-│   └── figures        <- Generated graphics and figures to be used in reporting
-│
-├── requirements.txt   <- The requirements file for reproducing the analysis environment, e.g.
-│                         generated with `pip freeze > requirements.txt`
-│
-├── setup.cfg          <- Configuration file for flake8
-│
-└── house_prices   <- Source code for use in this project.
-    │
-    ├── __init__.py             <- Makes house_prices a Python module
-    │
-    ├── config.py               <- Store useful variables and configuration
-    │
-    ├── dataset.py              <- Scripts to download or generate data
-    │
-    ├── features.py             <- Code to create features for modeling
-    │
-    ├── modeling                
-    │   ├── __init__.py 
-    │   ├── predict.py          <- Code to run model inference with trained models          
-    │   └── train.py            <- Code to train models
-    │
-    └── plots.py                <- Code to create visualizations
+## Структура
+
+```text
+main.py                     # Typer CLI: train / blend / list-models / runs
+house_prices/
+  settings.py               # BaseSettings и Pydantic-схемы конфигов + CLI-оверрайды
+  configs.py                # Конфиг датасета и пресеты моделей (меняется под задачу)
+  features.py               # Доменная очистка и фичи (меняется под задачу)
+  preprocessing.py          # ColumnTransformer (num / ord / nom) + SkewLog + native categories
+  cv.py                     # QuantileStratifiedKFold, CV-цикл, метрики, target transform
+  models.py                 # Фабрика моделей, eval_set / early stopping, feature importance
+  artifacts.py              # Загрузка данных и сохранение артефактов прогона в runs/
+  ensembles.py              # Ансамбли (mean / weighted / stack) поверх сохранённых OOF
+tests/
+  test_pipeline.py          # Юнит-тесты пайплайна
 ```
 
---------
+## Использование
 
+```bash
+uv sync                                       # установить окружение
+uv run main.py list-models                    # список доступных пресетов моделей
+uv run main.py train ridge                    # базовый прогон
+uv run main.py train catboost --name cb_base  # прогон с кастомным именем в runs/
+```
+
+Переопределение параметров через `-p key=value` (короткие имена попадают в `model.params`, с точкой — в любой раздел конфига):
+
+```bash
+uv run main.py train catboost -p depth=4 -p l2_leaf_reg=10 -p data.drop_indices="[523, 1298]"
+uv run main.py train lightgbm -p learning_rate=0.03 -p cv.n_splits=10
+```
+
+Ансамблирование и просмотр результатов:
+
+```bash
+uv run main.py blend run_1 run_2 run_3 --method weighted   # mean | weighted | stack
+uv run main.py runs                                        # таблица всех прогонов из runs/experiments.csv
+```
+
+Каждый прогон сохраняется в `runs/<run_id>/` (`config.json`, `metrics.json`, `oof.csv`, `test_pred.csv`, `submission.csv`, `feature_importance.csv`), а сводка дописывается в `runs/experiments.csv`.
+
+## Проверки
+
+```bash
+uv run ruff check house_prices main.py tests/test_pipeline.py
+uv run pytest tests/test_pipeline.py
+```
