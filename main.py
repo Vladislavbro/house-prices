@@ -16,9 +16,9 @@ app = typer.Typer(no_args_is_help=True)
 @app.command()
 def train(
     model: Annotated[str, typer.Argument(help="Имя пресета модели из configs.MODELS")],
-    param: Annotated[
+    overrides: Annotated[
         list[str] | None,
-        typer.Option("-p", "--param", help="Оверрайд параметра формата key=value"),
+        typer.Argument(help="Оверрайды параметров формата key=value"),
     ] = None,
     name: Annotated[
         str | None,
@@ -26,7 +26,7 @@ def train(
     ] = None,
 ) -> None:
     """Обучает модель на CV и сохраняет артефакты прогона."""
-    cfg = build_experiment(model, param)
+    cfg = build_experiment(model, overrides)
     X_train, y_train, X_test, train_ids, test_ids = load_dataset(cfg.data)
     result = run_cv(X_train, y_train, X_test, cfg)
     out_dir = save_run(
@@ -37,7 +37,7 @@ def train(
         y_train,
         test_ids,
         run_name=name,
-        overrides=param,
+        overrides=overrides,
     )
     logger.success(
         f"{cfg.model.name} | {cfg.cv.metric}: "

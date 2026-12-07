@@ -34,11 +34,11 @@ uv run main.py train ridge                    # базовый прогон
 uv run main.py train catboost --name cb_base  # прогон с кастомным именем в runs/
 ```
 
-Переопределение параметров через `-p key=value` (короткие имена попадают в `model.params`, с точкой — в любой раздел конфига):
+Переопределение параметров через `key=value` (короткие имена попадают в `model.params`, с точкой — в любой раздел конфига):
 
 ```bash
-uv run main.py train catboost -p depth=4 -p l2_leaf_reg=10 -p data.drop_indices="[523, 1298]"
-uv run main.py train lightgbm -p learning_rate=0.03 -p cv.n_splits=10
+uv run main.py train catboost depth=4 l2_leaf_reg=10 data.drop_indices="[523, 1298]"
+uv run main.py train lightgbm learning_rate=0.03 cv.n_splits=10
 ```
 
 Ансамблирование и просмотр результатов:
