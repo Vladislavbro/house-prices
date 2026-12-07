@@ -1,26 +1,22 @@
 # house-prices
 
-Пайплайн для решения табличных задач (Kaggle House Prices): конфиги на Pydantic, препроцессинг без утечек внутри фолдов, квантильно-стратифицированный CV и ансамблирование по OOF.
+Компактный пайплайн для Kaggle House Prices (RMSLE): препроцессинг без утечек внутри фолдов, квантильно-стратифицированный ручной CV с фильтрацией выбросов только из train и OOF-ансамблирование.
 
 ## Стек
 
 - **Окружение и качество кода:** `uv`, `ruff`, `pytest`
-- **Конфиги и CLI:** `pydantic`, `pydantic-settings`, `typer`
+- **CLI:** `typer`
 - **ML:** `scikit-learn`, `catboost`, `lightgbm`, `scipy`, `optuna`, `shap`
 
 ## Структура
 
 ```text
-main.py                     # Typer CLI: train / blend / list-models / runs
+main.py                     # Typer CLI: train / bench / blend / list-models / runs
 house_prices/
-  settings.py               # BaseSettings и Pydantic-схемы конфигов + CLI-оверрайды
-  configs.py                # Конфиг датасета и пресеты моделей (меняется под задачу)
-  features.py               # Доменная очистка и фичи (меняется под задачу)
-  preprocessing.py          # ColumnTransformer (num / ord / nom) + SkewLog + native categories
-  cv.py                     # QuantileStratifiedKFold, CV-цикл, метрики, target transform
-  models.py                 # Фабрика моделей, eval_set / early stopping, feature importance
-  artifacts.py              # Загрузка данных и сохранение артефактов прогона в runs/
-  ensembles.py              # Ансамбли (mean / weighted / stack) поверх сохранённых OOF
+  config.py                 # Пути, списки колонок, ordinal-шкалы и пресеты моделей
+  features.py               # Загрузка данных, очистка и генерация фич
+  pipeline.py               # ColumnTransformer, QuantileStratifiedKFold, ручной CV и модели
+  runs.py                   # Сохранение артефактов, experiments.csv и OOF-ансамбли
 tests/
   test_pipeline.py          # Юнит-тесты пайплайна
 ```
@@ -28,27 +24,27 @@ tests/
 ## Использование
 
 ```bash
-uv sync                                       # установить окружение
-uv run main.py list-models                    # список доступных пресетов моделей
-uv run main.py train ridge                    # базовый прогон
-uv run main.py train catboost --name cb_base  # прогон с кастомным именем в runs/
+uv sync                                                     # установить окружение
+uv run main.py list-models                                  # список доступных моделей
+uv run main.py train ridge                                  # базовый прогон
+uv run main.py train catboost --name cb_1 --drop-outliers   # с фильтрацией выбросов в train-фолдах
+uv run main.py train catboost depth=4 l2_leaf_reg=10        # переопределение гиперпараметров
 ```
 
-Переопределение параметров через `key=value` (короткие имена попадают в `model.params`, с точкой — в любой раздел конфига):
+Быстрая проверка новых фич сразу на тройке моделей (`ridge`, `lightgbm`, `catboost`) + их `weighted`-бленд:
 
 ```bash
-uv run main.py train catboost depth=4 l2_leaf_reg=10 data.drop_indices="[523, 1298]"
-uv run main.py train lightgbm learning_rate=0.03 cv.n_splits=10
+uv run main.py bench --name v1 --drop-outliers
 ```
 
 Ансамблирование и просмотр результатов:
 
 ```bash
-uv run main.py blend run_1 run_2 run_3 --method weighted   # mean | weighted | stack
-uv run main.py runs                                        # таблица всех прогонов из runs/experiments.csv
+uv run main.py blend run_1 run_2 run_3 --method weighted    # mean | weighted | stack
+uv run main.py runs                                         # таблица прогонов из runs/experiments.csv
 ```
 
-Каждый прогон сохраняется в `runs/<run_id>/` (`config.json`, `metrics.json`, `oof.csv`, `test_pred.csv`, `submission.csv`, `feature_importance.csv`), а сводка дописывается в `runs/experiments.csv`.
+Каждый прогон сохраняется в `runs/<run_id>/` (`metrics.json`, `oof.csv`, `test_pred.csv`, `submission.csv`, `feature_importance.csv`), а сводка обновляется в `runs/experiments.csv` без дублей.
 
 ## Проверки
 
