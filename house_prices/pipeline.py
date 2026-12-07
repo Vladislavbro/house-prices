@@ -23,6 +23,50 @@ from sklearn.preprocessing import (
 )
 
 from house_prices.config import ORDINAL_MAPPINGS, SEED, ModelSpec
+from house_prices.nn import EntityEmbeddingRegressor
+
+
+class NeighborhoodStatsTransformer(BaseEstimator, TransformerMixin):
+    """Импутирует LotFrontage по району и добавляет относительные признаки к среднему по району."""
+
+    def fit(self, X: pd.DataFrame, y: pd.Series | None = None) -> Self:
+        """Запоминает районные статистики на обучающем фолде."""
+        self.enabled_ = "Neighborhood" in X.columns
+        if not self.enabled_:
+            return self
+        self.lot_medians_: dict[str, float] = {}
+        self.global_lot_median_: float = 0.0
+        if "LotFrontage" in X.columns:
+            self.lot_medians_ = X.groupby("Neighborhood")["LotFrontage"].median().dropna().to_dict()
+            self.global_lot_median_ = float(X["LotFrontage"].median())
+        self.group_means_: dict[str, dict[str, float]] = {}
+        self.global_means_: dict[str, float] = {}
+        for col in ("TotalSF", "GrLivArea", "OverallQual"):
+            if col in X.columns:
+                self.group_means_[col] = X.groupby("Neighborhood")[col].mean().dropna().to_dict()
+                self.global_means_[col] = float(X[col].mean())
+        return self
+
+    def transform(self, X: pd.DataFrame) -> pd.DataFrame:
+        """Применяет районную импутацию и строит относительные фичи."""
+        if not self.enabled_:
+            return X
+        out = X.copy()
+        if "LotFrontage" in out.columns:
+            mapped = out["Neighborhood"].map(self.lot_medians_).fillna(self.global_lot_median_)
+            out["LotFrontage"] = out["LotFrontage"].fillna(mapped)
+        for col in ("TotalSF", "GrLivArea"):
+            if col in self.group_means_:
+                mean_vals = out["Neighborhood"].map(self.group_means_[col]).fillna(self.global_means_[col])
+                out[f"{col}_RelNbhd"] = out[col] / (mean_vals + 1.0)
+        if "OverallQual" in self.group_means_:
+            mean_vals = (
+                out["Neighborhood"]
+                .map(self.group_means_["OverallQual"])
+                .fillna(self.global_means_["OverallQual"])
+            )
+            out["OverallQual_DiffNbhd"] = out["OverallQual"] - mean_vals
+        return out
 
 
 class CategoryDtypeTransformer(OneToOneFeatureMixin, BaseEstimator, TransformerMixin):
@@ -111,7 +155,7 @@ def build_preprocessor(X: pd.DataFrame, spec: ModelSpec) -> ColumnTransformer:
     transformers: list[tuple[str, Pipeline, list[str]]] = []
 
     if num_cols:
-        if spec.is_linear:
+        if spec.is_linear or spec.kind == "nn":
             # PowerTransformer(yeo-johnson) убирает асимметрию (включая нули) и сразу стандартизирует;
             # RobustScaler использует медиану/IQR и устойчивее к выбросам (для Huber).
             scaler: BaseEstimator = (
@@ -131,7 +175,7 @@ def build_preprocessor(X: pd.DataFrame, spec: ModelSpec) -> ColumnTransformer:
             handle_unknown="use_encoded_value",
             unknown_value=-1,
         )
-        if spec.is_linear:
+        if spec.is_linear or spec.kind == "nn":
             ord_scaler: BaseEstimator = RobustScaler() if spec.robust_scale else StandardScaler()
             ord_pipe = make_pipeline(
                 SimpleImputer(strategy="most_frequent"),
@@ -189,6 +233,9 @@ def build_model(spec: ModelSpec, params: dict[str, Any], seed: int) -> Any:
     if spec.kind == "lightgbm":
         merged.setdefault("random_state", seed)
         return lgb.LGBMRegressor(**merged)
+    if spec.kind == "nn":
+        merged.setdefault("random_state", seed)
+        return EntityEmbeddingRegressor(**merged)
 
     raise ValueError(f"Неизвестный тип модели: {spec.kind}")
 
@@ -230,6 +277,11 @@ def fit_model(
             fit_kwargs["eval_y"] = y_val
             fit_kwargs["callbacks"] = [lgb.early_stopping(100, verbose=False)]
         model.fit(X_tr, y_tr, **fit_kwargs)
+        return model
+
+    if spec.kind == "nn":
+        eval_set = (X_val, y_val) if spec.use_eval_set else None
+        model.fit(X_tr, y_tr, eval_set=eval_set)
         return model
 
     model.fit(X_tr, y_tr)
@@ -300,10 +352,15 @@ def run_cv(
         X_tr, X_val = X.iloc[train_idx], X.iloc[val_idx]
         y_tr, y_val = y_log[train_idx], y_log[val_idx]
 
-        preprocessor = build_preprocessor(X_tr, spec)
-        X_tr_t = preprocessor.fit_transform(X_tr, y_tr)
-        X_val_t = preprocessor.transform(X_val)
-        X_test_t = preprocessor.transform(X_test)
+        nbhd_tf = NeighborhoodStatsTransformer().fit(X_tr, y_tr)
+        X_tr_n = nbhd_tf.transform(X_tr)
+        X_val_n = nbhd_tf.transform(X_val)
+        X_test_n = nbhd_tf.transform(X_test)
+
+        preprocessor = build_preprocessor(X_tr_n, spec)
+        X_tr_t = preprocessor.fit_transform(X_tr_n, y_tr)
+        X_val_t = preprocessor.transform(X_val_n)
+        X_test_t = preprocessor.transform(X_test_n)
 
         model = build_model(spec, override_params, seed + fold_idx)
         fit_model(model, spec, X_tr_t, y_tr, X_val_t, y_val)

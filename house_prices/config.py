@@ -83,7 +83,7 @@ class ModelSpec:
     """Хранит описание модели, типа препроцессинга и базовых гиперпараметров."""
 
     name: str
-    kind: Literal["ridge", "lasso", "elasticnet", "huber", "catboost", "lightgbm"]
+    kind: Literal["ridge", "lasso", "elasticnet", "huber", "catboost", "lightgbm", "nn"]
     is_linear: bool
     params: dict[str, Any] = field(default_factory=dict)
     use_eval_set: bool = False
@@ -112,8 +112,8 @@ MODELS: dict[str, ModelSpec] = {
         name="huber",
         kind="huber",
         is_linear=True,
-        params={"alpha": 1.0, "epsilon": 1.35, "max_iter": 2000},
-        robust_scale=True,
+        params={"alpha": 10.0, "epsilon": 1.35, "max_iter": 2000},
+        robust_scale=False,
     ),
     "catboost": ModelSpec(
         name="catboost",
@@ -144,6 +144,21 @@ MODELS: dict[str, ModelSpec] = {
             "reg_alpha": 0.1,
             "reg_lambda": 1.0,
             "verbose": -1,
+        },
+        use_eval_set=True,
+    ),
+    "nn": ModelSpec(
+        name="nn",
+        kind="nn",
+        is_linear=False,
+        params={
+            "hidden_dims": [128, 64],
+            "dropout": 0.2,
+            "lr": 3e-3,
+            "weight_decay": 1e-3,
+            "epochs": 250,
+            "batch_size": 64,
+            "patience": 25,
         },
         use_eval_set=True,
     ),
