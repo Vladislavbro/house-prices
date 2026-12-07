@@ -47,7 +47,9 @@ class QuantileStratifiedKFold:
         return skf.split(X, bins)
 
 
-def build_splitter(cv_cfg: CVConfig, seed: int) -> KFold | StratifiedKFold | QuantileStratifiedKFold:
+def build_splitter(
+    cv_cfg: CVConfig, seed: int
+) -> KFold | StratifiedKFold | QuantileStratifiedKFold:
     """Создаёт сплиттер кросс-валидации по конфигу."""
     rs = seed if cv_cfg.shuffle else None
     if cv_cfg.strategy == "stratified_regression":

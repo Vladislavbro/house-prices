@@ -41,7 +41,8 @@ def _cat_feature_columns(X: pd.DataFrame) -> list[str]:
     return [
         col
         for col in X.columns
-        if not pd.api.types.is_numeric_dtype(X[col]) or isinstance(X[col].dtype, pd.CategoricalDtype)
+        if not pd.api.types.is_numeric_dtype(X[col])
+        or isinstance(X[col].dtype, pd.CategoricalDtype)
     ]
 
 

@@ -67,9 +67,7 @@ class CategoryDtypeTransformer(OneToOneFeatureMixin, BaseEstimator, TransformerM
         return df
 
 
-def split_columns(
-    X: pd.DataFrame, data_cfg: DataConfig
-) -> tuple[list[str], list[str], list[str]]:
+def split_columns(X: pd.DataFrame, data_cfg: DataConfig) -> tuple[list[str], list[str], list[str]]:
     """Разделяет колонки датафрейма на числовые, порядковые и номинальные."""
     ord_cols = [col for col in data_cfg.ordinal_mappings if col in X.columns]
     ord_set = set(ord_cols)
@@ -118,9 +116,7 @@ def _make_ord_pipeline(
     return Pipeline(steps)
 
 
-def _make_nom_pipeline(
-    prep_cfg: PreprocessingConfig, model_kind: str, seed: int
-) -> Pipeline:
+def _make_nom_pipeline(prep_cfg: PreprocessingConfig, model_kind: str, seed: int) -> Pipeline:
     """Собирает пайплайн обработки номинальных категориальных признаков."""
     if prep_cfg.cat_impute == "constant":
         imputer: BaseEstimator = SimpleImputer(strategy="constant", fill_value="Missing")

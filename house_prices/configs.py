@@ -158,9 +158,7 @@ MODELS: dict[str, ModelConfig] = {
 }
 
 
-def build_experiment(
-    model_name: str, overrides: list[str] | None = None
-) -> ExperimentConfig:
+def build_experiment(model_name: str, overrides: list[str] | None = None) -> ExperimentConfig:
     """Собирает конфигурацию эксперимента по имени модели и CLI-оверрайдам."""
     if model_name not in MODELS:
         available = ", ".join(sorted(MODELS))
