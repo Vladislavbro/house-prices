@@ -1,9 +1,10 @@
-# House Prices (Kaggle)
+# Kaggle House Prices 
 
 ML/DL-пайплайн для [Kaggle House Prices](https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques).
 
 ## Что сделано
 
+- **EDA** Исследованы данные, выбросы и аномалии 
 - **Валидация:** K-Fold 5–15 фолдов, отсев выбросов только в train, OOF-оценка на всех 1460 домах.
 - **Признаки:** общие площади, возраст дома и ремонта, «качество × площадь», флаги удобств, районные статистики.
 - **Модели:** линейные (Ridge, Lasso, ElasticNet, Huber), бустинги (CatBoost, LightGBM), нейросеть (PyTorch с эмбеддингами категорий) и TabPFN.
@@ -21,7 +22,7 @@ ML/DL-пайплайн для [Kaggle House Prices](https://www.kaggle.com/compe
 | PyTorch (эмбеддинги категорий, FE) | 0.12620 | — |
 | FE + районные статистики (базовый бленд) | 0.11919 | 0.11923 |
 | Гибридный ансамбль (CatBoost full + линейные без выбросов) | 0.11338 | 0.11670 |
-| TabPFN | — | 0.11649 |
+| TabPFN без улучшений | — | 0.11649 |
 | **Финальный бленд (50/50 наш ансамбль + TabPFN)** | — | **0.11262** |
 
 ## Структура
@@ -64,4 +65,4 @@ uv run pytest tests/test_pipeline.py
 
 ## Стек
 
-scikit-learn · catboost · lightgbm · torch · scipy · optuna · shap · typer · uv · ruff · pytest
+scikit-learn, catboost, lightgbm, torch, scipy, optuna, shap, typer, uv, ruff, pytest
