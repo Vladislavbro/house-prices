@@ -1,18 +1,18 @@
 # House Prices (Kaggle)
 
-Консольный ML/DL-пайплайн для [Kaggle House Prices](https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques) (RMSLE).
+ML/DL-пайплайн для [Kaggle House Prices](https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques).
 
 ## Что сделано
 
-- **Валидация:** 5–15 фолдов без утечек, отсев выбросов только в train, метрика на всех 1460 домах.
+- **Валидация:** квантильно-стратифицированный K-Fold (5–15 фолдов), отсев выбросов только в train, OOF-оценка на всех 1460 домах.
 - **Признаки:** общие площади, возраст дома и ремонта, «качество × площадь», флаги удобств, районные статистики.
 - **Модели:** линейные (`Ridge`, `Lasso`, `ElasticNet`, `Huber`), бустинги (`CatBoost`, `LightGBM`), нейросеть (`PyTorch` с эмбеддингами категорий) и `TabPFN`.
 - **Ансамбль:** `CatBoost` на полных данных + линейные модели без выбросов, в финале — бленд 50/50 с `TabPFN`.
 - **Учёт запусков:** артефакты прогонов в `runs/<run_id>/` и сводная таблица в `runs/experiments.csv`.
 
-## Результаты (RMSLE)
+## Результаты
 
-| Этап | CV (все 1460) | Public LB |
+| Этап | OOF RMSLE (все 1460) | Public LB |
 | :--- | :---: | :---: |
 | Бейзлайн `Ridge` (без FE) | `0.13888` | — |
 | Одиночный `CatBoost` | — | `0.12441` |
